@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Rate Limiting - VOIE TV</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #0f172a;
+            color: #e2e8f0;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        .header h1 {
+            color: #60a5fa;
+            margin-bottom: 10px;
+        }
+        .section {
+            background: #1e293b;
+            padding: 25px;
+            margin: 20px 0;
+            border-radius: 8px;
+            border: 1px solid #334155;
+        }
+        h2 {
+            color: #34d399;
+            margin-top: 0;
+        }
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+        button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        button:hover:not(:disabled) {
+            background: #2563eb;
+            transform: translateY(-1px);
+        }
+        button:disabled {
+            background: #475569;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+        button.danger {
+            background: #ef4444;
+        }
+        button.danger:hover:not(:disabled) {
+            background: #dc2626;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .stat-card {
+            background: #0f172a;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid #334155;
+        }
+        .stat-label {
+            color: #94a3b8;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 5px;
+        }
+        .stat-value {
+            color: #e2e8f0;
+            font-size: 24px;
+            font-weight: 600;
+        }
+        .stat-value.success { color: #34d399; }
+        .stat-value.error { color: #f87171; }
+        .stat-value.warning { color: #fbbf24; }
+        .output {
+            background: #0f172a;
+            border: 1px solid #334155;
+            padding: 15px;
+            margin-top: 15px;
+            border-radius: 6px;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+        .log-entry {
+            margin: 8px 0;
+            padding: 8px;
+            border-radius: 4px;
+            border-left: 3px solid #334155;
+        }
+        .log-entry.success {
+            background: rgba(52, 211, 153, 0.1);
+            border-left-color: #34d399;
+        }
+        .log-entry.error {
+            background: rgba(248, 113, 113, 0.1);
+            border-left-color: #f87171;
+        }
+        .log-entry.rate-limited {
+            background: rgba(251, 191, 36, 0.1);
+            border-left-color: #fbbf24;
+        }
+        .timestamp {
+            color: #64748b;
+            font-size: 11px;
+        }
+        input[type="number"] {
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: #e2e8f0;
+            padding: 8px 12px;
+            border-radius: 6px;
+            width: 80px;
+            font-size: 14px;
+        }
+        .info-box {
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid #3b82f6;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+        .info-box p {
+            margin: 5px 0;
+            color: #bfdbfe;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #0f172a;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #34d399, #3b82f6);
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🚦 Test Rate Limiting</h1>
+        <p>Interface de test pour les limites de requêtes API</p>
+    </div>
+
+    <div class="section">
+        <h2>📊 Statistiques en Temps Réel</h2>
+        <div class="stats">
+            <div class="stat-card">
+                <div class="stat-label">Total Requêtes</div>
+                <div class="stat-value" id="totalRequests">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Succès</div>
+                <div class="stat-value success" id="successCount">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Rate Limited (429)</div>
+                <div class="stat-value error" id="rateLimitCount">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Erreurs</div>
+                <div class="stat-value error" id="errorCount">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Restant (Chat)</div>
+                <div class="stat-value warning" id="remainingChat">20</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Restant (Images)</div>
+                <div class="stat-value warning" id="remainingImages">5</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>🧪 Test Chat API (/api/chat)</h2>
+        <div class="info-box">
+            <p><strong>Limite:</strong> 20 requêtes par minute</p>
+            <p><strong>Test:</strong> Envoie plusieurs requêtes rapidement pour déclencher le rate limit</p>
+        </div>
+        <div class="controls">
+            <button onclick="sendSingleChatRequest()">📤 Envoyer 1 Requête</button>
+            <button onclick="sendBurstChatRequests(5)">🚀 Envoyer 5 Requêtes</button>
+            <button onclick="sendBurstChatRequests(10)">⚡ Envoyer 10 Requêtes</button>
+            <button onclick="sendBurstChatRequests(25)" class="danger">💥 Envoyer 25 Requêtes (dépassement)</button>
+            <button onclick="clearLogs()">🗑️ Effacer Logs</button>
+        </div>
+        <div id="chatOutput" class="output">Prêt à tester...</div>
+    </div>
+
+    <div class="section">
+        <h2>🎨 Test Images API (/api/images)</h2>
+        <div class="info-box">
+            <p><strong>Limite:</strong> 5 requêtes par minute (DALL-E coûteux)</p>
+            <p><strong>Test:</strong> Tentez de générer plus de 5 images en 1 minute</p>
+        </div>
+        <div class="controls">
+            <button onclick="sendSingleImageRequest()">🖼️ Envoyer 1 Requête</button>
+            <button onclick="sendBurstImageRequests(3)">🎨 Envoyer 3 Requêtes</button>
+            <button onclick="sendBurstImageRequests(7)" class="danger">💥 Envoyer 7 Requêtes (dépassement)</button>
+        </div>
+        <div id="imageOutput" class="output">Prêt à tester...</div>
+    </div>
+
+    <div class="section">
+        <h2>⚡ Test de Charge</h2>
+        <div class="controls">
+            <label>
+                Nombre de requêtes:
+                <input type="number" id="loadTestCount" value="50" min="1" max="200">
+            </label>
+            <label>
+                Délai (ms):
+                <input type="number" id="loadTestDelay" value="100" min="0" max="5000">
+            </label>
+            <button onclick="runLoadTest()" id="loadTestBtn">🔥 Lancer Test de Charge</button>
+        </div>
+        <div class="progress-bar">
+            <div class="progress-fill" id="loadProgress" style="width: 0%"></div>
+        </div>
+        <div id="loadTestOutput" class="output">Configuration du test...</div>
+    </div>
+
+    <script>
+        let stats = {
+            total: 0,
+            success: 0,
+            rateLimit: 0,
+            error: 0,
+            remainingChat: 20,
+            remainingImages: 5
+        };
+
+        function updateStats() {
+            document.getElementById('totalRequests').textContent = stats.total;
+            document.getElementById('successCount').textContent = stats.success;
+            document.getElementById('rateLimitCount').textContent = stats.rateLimit;
+            document.getElementById('errorCount').textContent = stats.error;
+            document.getElementById('remainingChat').textContent = stats.remainingChat;
+            document.getElementById('remainingImages').textContent = stats.remainingImages;
+        }
+
+        function addLog(outputId, message, type = 'info') {
+            const output = document.getElementById(outputId);
+            const timestamp = new Date().toLocaleTimeString('fr-FR');
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry ${type}`;
+            logEntry.innerHTML = `<span class="timestamp">[${timestamp}]</span> ${message}`;
+            output.appendChild(logEntry);
+            output.scrollTop = output.scrollHeight;
+        }
+
+        async function sendSingleChatRequest() {
+            stats.total++;
+            updateStats();
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        messages: [{ role: 'user', content: 'Test rate limiting' }],
+                        stream: false,
+                        maxTokens: 50
+                    })
+                });
+
+                const remaining = response.headers.get('X-RateLimit-Remaining');
+                const limit = response.headers.get('X-RateLimit-Limit');
+                const reset = response.headers.get('X-RateLimit-Reset');
+
+                if (remaining) stats.remainingChat = parseInt(remaining);
+
+                if (response.status === 429) {
+                    stats.rateLimit++;
+                    const data = await response.json();
+                    addLog('chatOutput',
+                        `⚠️ <strong>RATE LIMITED!</strong> ${data.message}<br>` +
+                        `   Retry après: ${data.retryAfter}s<br>` +
+                        `   Reset: ${new Date(data.resetTime).toLocaleTimeString('fr-FR')}`,
+                        'rate-limited'
+                    );
+                } else if (response.ok) {
+                    stats.success++;
+                    addLog('chatOutput',
+                        `✅ <strong>Succès</strong> (${response.status})<br>` +
+                        `   Restant: ${remaining}/${limit}<br>` +
+                        `   Reset: ${new Date(reset).toLocaleTimeString('fr-FR')}`,
+                        'success'
+                    );
+                } else {
+                    stats.error++;
+                    addLog('chatOutput', `❌ <strong>Erreur ${response.status}</strong>`, 'error');
+                }
+            } catch (error) {
+                stats.error++;
+                addLog('chatOutput', `❌ <strong>Erreur réseau:</strong> ${error.message}`, 'error');
+            }
+
+            updateStats();
+        }
+
+        async function sendBurstChatRequests(count) {
+            addLog('chatOutput', `🚀 <strong>Envoi de ${count} requêtes...</strong>`, 'info');
+            const promises = [];
+            for (let i = 0; i < count; i++) {
+                promises.push(sendSingleChatRequest());
+            }
+            await Promise.all(promises);
+            addLog('chatOutput', `✅ <strong>Burst terminé</strong> (${count} requêtes)`, 'success');
+        }
+
+        async function sendSingleImageRequest() {
+            stats.total++;
+            updateStats();
+
+            try {
+                const response = await fetch('/api/images', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        prompt: 'Test rate limiting',
+                        size: '1024x1024'
+                    })
+                });
+
+                const remaining = response.headers.get('X-RateLimit-Remaining');
+                const limit = response.headers.get('X-RateLimit-Limit');
+
+                if (remaining) stats.remainingImages = parseInt(remaining);
+
+                if (response.status === 429) {
+                    stats.rateLimit++;
+                    const data = await response.json();
+                    addLog('imageOutput',
+                        `⚠️ <strong>RATE LIMITED!</strong> ${data.message}<br>` +
+                        `   Retry après: ${data.retryAfter}s`,
+                        'rate-limited'
+                    );
+                } else if (response.ok) {
+                    stats.success++;
+                    addLog('imageOutput',
+                        `✅ <strong>Succès</strong> (${response.status})<br>` +
+                        `   Restant: ${remaining}/${limit}`,
+                        'success'
+                    );
+                } else {
+                    stats.error++;
+                    addLog('imageOutput', `❌ <strong>Erreur ${response.status}</strong>`, 'error');
+                }
+            } catch (error) {
+                stats.error++;
+                addLog('imageOutput', `❌ <strong>Erreur:</strong> ${error.message}`, 'error');
+            }
+
+            updateStats();
+        }
+
+        async function sendBurstImageRequests(count) {
+            addLog('imageOutput', `🚀 <strong>Envoi de ${count} requêtes...</strong>`, 'info');
+            const promises = [];
+            for (let i = 0; i < count; i++) {
+                promises.push(sendSingleImageRequest());
+            }
+            await Promise.all(promises);
+            addLog('imageOutput', `✅ <strong>Burst terminé</strong> (${count} requêtes)`, 'success');
+        }
+
+        async function runLoadTest() {
+            const count = parseInt(document.getElementById('loadTestCount').value);
+            const delay = parseInt(document.getElementById('loadTestDelay').value);
+            const btn = document.getElementById('loadTestBtn');
+            const progress = document.getElementById('loadProgress');
+
+            btn.disabled = true;
+            addLog('loadTestOutput', `🔥 <strong>Démarrage test de charge</strong> (${count} requêtes, ${delay}ms de délai)`, 'info');
+
+            for (let i = 0; i < count; i++) {
+                await sendSingleChatRequest();
+                progress.style.width = `${((i + 1) / count) * 100}%`;
+
+                if (delay > 0) {
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+
+            addLog('loadTestOutput', `✅ <strong>Test terminé!</strong> Total: ${stats.total}, Succès: ${stats.success}, Rate Limited: ${stats.rateLimit}`, 'success');
+            btn.disabled = false;
+            progress.style.width = '0%';
+        }
+
+        function clearLogs() {
+            document.getElementById('chatOutput').innerHTML = 'Logs effacés...';
+            document.getElementById('imageOutput').innerHTML = 'Logs effacés...';
+            document.getElementById('loadTestOutput').innerHTML = 'Logs effacés...';
+        }
+
+        // Initialize
+        updateStats();
+    </script>
+</body>
+</html>

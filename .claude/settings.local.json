@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pnpm install)",
+      "Bash(pnpm dev)",
+      "Bash(test:*)",
+      "Bash(git init:*)",
+      "Bash(cat:*)",
+      "Bash(git config:*)",
+      "Bash(git add:*)",
+      "Bash(git commit -m \"$(cat <<''EOF''\n✨ Système vocal amélioré avec détection automatique et réponse fluide\n\n## Nouvelles Fonctionnalités\n\n### 🎤 Mode Vocal Automatique\n- Détection automatique de la fin de parole (1.5s de silence)\n- Suppression du bouton d''arrêt manuel pour une expérience fluide\n- Son de confirmation immédiat (bip) après détection\n- Affichage en temps réel de la réponse IA pendant génération\n- Lecture audio automatique sans délai\n\n### 🔇 Filtrage Intelligent du Bruit\n- Seuil de détection augmenté (15 au lieu de 5)\n- Détection par frames consécutives (5 frames minimum)\n- Durée minimale de parole requise (500ms)\n- Configuration audio avancée (mono, 48kHz)\n- Suppression active du bruit ambiant\n\n### ⚡ Expérience Utilisateur Optimisée\n- Temps de silence réduit à 1.5s (au lieu de 4s)\n- Transitions fluides sans moments vides\n- Feedback visuel et sonore constant\n- Streaming de texte en temps réel\n- Pas de toasts intrusifs\n\n## Améliorations Techniques\n\n### Sécurité\n- Routes API sécurisées pour Whisper et TTS\n- Clés API protégées côté serveur\n- Rate limiting actif (20 req/min)\n- Timeout de sécurité (30s max)\n\n### Performance\n- Configuration audio optimisée\n- Détection de silence intelligente\n- Cleanup automatique des ressources\n- Gestion d''erreurs robuste\n\n## Fichiers Modifiés\n- src/lib/voice-service.ts - Logique vocale améliorée\n- src/app/voice/page.tsx - UI optimisée avec streaming\n- src/app/api/voice/speak/route.ts - Route TTS sécurisée\n- src/app/api/voice/transcribe/route.ts - Route Whisper sécurisée\n\n🤖 Generated with Claude Code\n\nCo-Authored-By: Claude <noreply@anthropic.com>\nEOF\n)\")",
+      "Bash(git remote add:*)",
+      "Bash(git branch:*)",
+      "Bash(git remote remove:*)",
+      "Bash(git push:*)",
+      "Bash(git commit:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

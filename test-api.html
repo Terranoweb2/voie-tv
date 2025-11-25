@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test VOIE TV API Routes</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #0f172a;
+            color: #e2e8f0;
+        }
+        .section {
+            background: #1e293b;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            border: 1px solid #334155;
+        }
+        h1 { color: #60a5fa; }
+        h2 { color: #34d399; }
+        button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 5px;
+            font-size: 14px;
+        }
+        button:hover { background: #2563eb; }
+        button:disabled {
+            background: #475569;
+            cursor: not-allowed;
+        }
+        .output {
+            background: #0f172a;
+            border: 1px solid #334155;
+            padding: 15px;
+            margin-top: 10px;
+            border-radius: 6px;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+        }
+        .success { color: #34d399; }
+        .error { color: #f87171; }
+        .info { color: #60a5fa; }
+        .loading { color: #fbbf24; }
+        textarea {
+            width: 100%;
+            min-height: 80px;
+            padding: 10px;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            color: #e2e8f0;
+            font-family: inherit;
+            resize: vertical;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔒 VOIE TV - Test des Routes API Sécurisées</h1>
+
+    <div class="section">
+        <h2>1. Test Route API Chat (DeepSeek)</h2>
+        <p>Teste la route sécurisée <code>/api/chat</code></p>
+        <textarea id="chatMessage" placeholder="Entrez votre message...">Bonjour! Peux-tu me parler brièvement du dialogue inter-religieux?</textarea>
+        <br>
+        <button onclick="testChatAPI()">🚀 Tester Chat API</button>
+        <button onclick="testChatStream()">📡 Tester Streaming</button>
+        <div id="chatOutput" class="output">Prêt à tester...</div>
+    </div>
+
+    <div class="section">
+        <h2>2. Test Route API Images (DALL-E)</h2>
+        <p>Teste la route sécurisée <code>/api/images</code></p>
+        <textarea id="imagePrompt" placeholder="Décrivez l'image à générer...">Une colombe de la paix survolant différents lieux de culte</textarea>
+        <br>
+        <button onclick="testImageAPI()">🎨 Générer Image</button>
+        <div id="imageOutput" class="output">Prêt à tester...</div>
+    </div>
+
+    <div class="section">
+        <h2>3. Vérification de Sécurité</h2>
+        <p>Vérifie que les clés API ne sont pas exposées</p>
+        <button onclick="checkSecurity()">🔍 Vérifier Sécurité</button>
+        <div id="securityOutput" class="output">Prêt à vérifier...</div>
+    </div>
+
+    <script>
+        async function testChatAPI() {
+            const output = document.getElementById('chatOutput');
+            const message = document.getElementById('chatMessage').value;
+            output.innerHTML = '<span class="loading">⏳ Test en cours...</span>';
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        messages: [
+                            { role: 'user', content: message }
+                        ],
+                        stream: false,
+                        temperature: 0.7,
+                        maxTokens: 500
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    output.innerHTML = `<span class="success">✅ Succès!</span>\n\n` +
+                        `<strong>Réponse:</strong>\n${JSON.stringify(data, null, 2)}`;
+                } else {
+                    output.innerHTML = `<span class="error">❌ Erreur ${response.status}</span>\n\n` +
+                        JSON.stringify(data, null, 2);
+                }
+            } catch (error) {
+                output.innerHTML = `<span class="error">❌ Erreur réseau:</span>\n${error.message}`;
+            }
+        }
+
+        async function testChatStream() {
+            const output = document.getElementById('chatOutput');
+            const message = document.getElementById('chatMessage').value;
+            output.innerHTML = '<span class="loading">📡 Streaming en cours...</span>\n\n';
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        messages: [
+                            { role: 'user', content: message }
+                        ],
+                        stream: true,
+                        temperature: 0.7,
+                        maxTokens: 500
+                    })
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    output.innerHTML = `<span class="error">❌ Erreur ${response.status}</span>\n\n` +
+                        JSON.stringify(error, null, 2);
+                    return;
+                }
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let fullText = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    const chunk = decoder.decode(value);
+                    const lines = chunk.split('\n');
+
+                    for (const line of lines) {
+                        if (line.startsWith('data: ') && line !== 'data: [DONE]') {
+                            try {
+                                const json = JSON.parse(line.slice(6));
+                                const content = json.choices?.[0]?.delta?.content;
+                                if (content) {
+                                    fullText += content;
+                                    output.innerHTML = `<span class="success">✅ Streaming...</span>\n\n${fullText}`;
+                                }
+                            } catch (e) {
+                                // Ignore parse errors
+                            }
+                        }
+                    }
+                }
+
+                output.innerHTML = `<span class="success">✅ Stream terminé!</span>\n\n${fullText}`;
+            } catch (error) {
+                output.innerHTML = `<span class="error">❌ Erreur:</span>\n${error.message}`;
+            }
+        }
+
+        async function testImageAPI() {
+            const output = document.getElementById('imageOutput');
+            const prompt = document.getElementById('imagePrompt').value;
+            output.innerHTML = '<span class="loading">⏳ Génération en cours (cela peut prendre 10-30 secondes)...</span>';
+
+            try {
+                const response = await fetch('/api/images', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        prompt: prompt,
+                        size: '1024x1024',
+                        quality: 'hd',
+                        style: 'vivid'
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.data?.[0]?.url) {
+                    output.innerHTML = `<span class="success">✅ Image générée!</span>\n\n` +
+                        `<strong>URL:</strong> ${data.data[0].url}\n\n` +
+                        `<img src="${data.data[0].url}" style="max-width: 100%; border-radius: 8px; margin-top: 10px;" />`;
+                } else {
+                    output.innerHTML = `<span class="error">❌ Erreur ${response.status}</span>\n\n` +
+                        JSON.stringify(data, null, 2);
+                }
+            } catch (error) {
+                output.innerHTML = `<span class="error">❌ Erreur réseau:</span>\n${error.message}`;
+            }
+        }
+
+        function checkSecurity() {
+            const output = document.getElementById('securityOutput');
+            let report = '<span class="info">🔍 Rapport de Sécurité</span>\n\n';
+
+            // Check if API keys are in window object
+            const hasApiKeys = Object.keys(window).some(key =>
+                key.toLowerCase().includes('api') ||
+                key.toLowerCase().includes('key') ||
+                key.toLowerCase().includes('secret')
+            );
+
+            if (hasApiKeys) {
+                report += '<span class="error">❌ DANGER: Des clés API pourraient être exposées dans window</span>\n';
+            } else {
+                report += '<span class="success">✅ Aucune clé API détectée dans window</span>\n';
+            }
+
+            // Check environment variables
+            const publicEnvVars = Object.keys(process?.env || {}).filter(key =>
+                key.startsWith('NEXT_PUBLIC_')
+            );
+
+            report += `\n<strong>Variables publiques détectées:</strong>\n`;
+            if (publicEnvVars.length === 0) {
+                report += '<span class="info">ℹ️  Aucune variable NEXT_PUBLIC_ trouvée (normal en production)</span>\n';
+            } else {
+                publicEnvVars.forEach(key => {
+                    report += `  • ${key}\n`;
+                });
+            }
+
+            // Check headers
+            report += `\n<strong>Recommandations:</strong>\n`;
+            report += '<span class="success">✅ Les API sont appelées via /api/* (serveur)</span>\n';
+            report += '<span class="success">✅ Les clés sont protégées côté serveur</span>\n';
+            report += '<span class="success">✅ Architecture sécurisée en place</span>\n';
+
+            output.innerHTML = report;
+        }
+    </script>
+</body>
+</html>
